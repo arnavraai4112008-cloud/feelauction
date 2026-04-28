@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FEEL AUCTION - Real Players Edition</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Reggae+One&family=Poppins:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root{--gold:#FFD700;--pure-black:#000;--dark-grey:#111;--success:#00ff88;--danger:#ff3366;}
+        body{background:#050505;color:#fff;font-family:'Poppins',sans-serif;margin:0;min-height:100vh;overflow-x:hidden;}
+        .main-wrapper{width:100%;max-width:1400px;margin:0 auto;min-height:100vh;padding:20px;box-sizing:border-box;display:flex;flex-direction:column;}
+        .feel-logo{font-family:'Reggae One',cursive;font-weight:400;text-transform:uppercase;color:var(--gold);margin:0;text-shadow:1px 1px 0px #8a6a00,2px 2px 5px rgba(0,0,0,0.8);}
+        .slogan{font-size:0.8rem;color:#aaa;font-style:italic;margin-left:10px;}
+        .screen{display:none;width:100%;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box;flex-grow:1;min-height:80vh;}
+        .active{display:flex;animation:slideIn 0.4s ease-out forwards;}
+        @keyframes slideIn{0%{opacity:0;transform:scale(0.98) translateY(20px);}100%{opacity:1;transform:scale(1) translateY(0);}}
+        .gold-text{color:var(--gold);}
+        input,select{padding:12px;border-radius:6px;border:1px solid #333;background:#0a0a0a;color:#fff;font-size:1rem;width:100%;box-sizing:border-box;margin-bottom:10px;text-align:center;}
+        button{padding:12px;border-radius:6px;border:none;cursor:pointer;font-weight:bold;font-size:1rem;transition:0.2s;width:100%;display:flex;align-items:center;justify-content:center;gap:10px;}
+        .btn-gold{background:var(--gold);color:#000;} .btn-gold:hover{transform:translateY(-2px);box-shadow:0 5px 15px rgba(255,215,0,0.3);}
+        .btn-danger{background:var(--danger);color:#fff;} .btn-outline{background:transparent;color:#fff;border:1px solid #444;}
+        
+        /* Social Auth Buttons */
+        .btn-google{background:#fff;color:#000;} 
+        .btn-apple{background:#fff;color:#000;} 
+        .btn-facebook{background:#1877F2;color:#fff;}
+        button:disabled{opacity:0.4;cursor:not-allowed;transform:none;}
+        
+        .auth-box{background:#0a0a0a;padding:35px;border-radius:12px;border:1px solid #222;width:100%;max-width:450px;margin:20px 0;}
+        .rules-details{background:#050505;border-top:1px solid #222;padding:20px;font-size:0.85rem;color:#888;text-align:center;width:100%;margin-top:auto;border-radius:8px;}
+        .insta-link{color:var(--gold);text-decoration:none;font-weight:bold;}
+        
+        #bat-anim-container{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.95);z-index:9999;flex-direction:column;align-items:center;justify-content:center;}
+        .bat{font-size:6rem;transform-origin:bottom center;transform:rotate(20deg);display:inline-block;}
+        .ball{font-size:3rem;position:absolute;transform:translateX(50px);opacity:0;}
+        .swing-bat{animation:batHit 0.5s ease-in forwards;} .fly-ball{animation:ballFly 0.5s ease-out forwards;animation-delay:0.25s;opacity:1;}
+        @keyframes batHit{0%{transform:rotate(20deg);}50%{transform:rotate(-70deg);}100%{transform:rotate(-40deg);}}
+        @keyframes ballFly{0%{transform:translate(30px,10px) scale(1);opacity:1;}100%{transform:translate(600px,-400px) scale(0.2);opacity:0;}}
+        
+        .dash-cols{display:grid;grid-template-columns:1fr 1fr;gap:30px;width:100%;margin-top:10px;}
+        .col-box{background:#0a0a0a;padding:25px;border-radius:12px;border:1px solid #222;text-align:center;display:flex;flex-direction:column;}
+        .settings-panel{background:#0a0a0a;padding:20px;border-radius:8px;border:1px solid #222;margin-top:20px;text-align:left;width:100%;max-width:800px;margin-left:auto;margin-right:auto;}
+        .player-config-list{height:180px;overflow-y:auto;border:1px solid #333;background:#050505;border-radius:5px;padding:10px;margin-top:10px;}
+        .config-player-item{display:flex;justify-content:space-between;align-items:center;font-size:0.85rem;padding:6px 0;border-bottom:1px solid #222;}
+        .auction-layout{display:grid;grid-template-columns:1.5fr 1fr;gap:30px;width:100%;margin-top:15px;}
+        .player-panel{background:#0a0a0a;border-radius:12px;border:1px solid #222;padding:30px;text-align:center;display:flex;flex-direction:column;align-items:center;}
+        .player-img{width:220px;height:220px;border-radius:12px;border:3px solid var(--gold);object-fit:cover;background:#111;margin:10px 0;}
+        .timer{font-size:3.5rem;color:var(--danger);font-weight:900;margin:10px 0;}
+        .bid-val{font-size:3.5rem;color:var(--success);font-weight:900;line-height:1;margin-bottom:10px;}
+        .stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:15px 0;width:100%;}
+        .stat-box{background:#111;padding:12px;border-radius:8px;border:1px solid #222;}
+        .stat-val{color:var(--gold);font-size:1.2rem;font-weight:bold;}
+        .team-tags{display:inline-block;background:#222;padding:4px 15px;border-radius:20px;font-size:0.85rem;color:#ccc;margin-bottom:10px;border:1px solid #444;}
+        .sidebar{display:flex;flex-direction:column;gap:15px;}
+        .finance-card{background:#0a0a0a;padding:20px;border-radius:10px;border:1px solid #222;text-align:center;}
+        .scout-list{background:#0a0a0a;border:1px solid #222;border-radius:10px;flex-grow:1;display:flex;flex-direction:column;min-height:300px;}
+        .scout-tabs{display:flex;background:#111;border-bottom:1px solid #222;}
+        .scout-tab{flex:1;padding:12px;font-size:0.85rem;text-align:center;cursor:pointer;color:#888;border-right:1px solid #222;font-weight:bold;}
+        .scout-tab.active{color:var(--gold);background:#0a0a0a;}
+        .scout-content{padding:15px;overflow-y:auto;flex-grow:1;font-size:0.85rem;}
+        .roster-player{display:flex;justify-content:space-between;border-bottom:1px solid #222;padding:6px 0;}
+        .modal-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);z-index:1000;justify-content:center;align-items:center;padding:20px;box-sizing:border-box;}
+        .modal-box{background:#111;border:1px solid var(--gold);padding:30px;border-radius:12px;width:100%;max-width:450px;text-align:center;box-shadow:0 0 30px rgba(255,215,0,0.2);}
+
+        /* Chat Specific CSS */
+        #chat-box { display: flex; flex-direction: column; height: 100%; }
+        #chat-messages { flex-grow: 1; overflow-y: auto; margin-bottom: 10px; display: flex; flex-direction: column; gap: 8px; }
+        .msg-bubble { background: #111; padding: 10px; border-radius: 6px; font-size: 0.8rem; border-left: 2px solid var(--gold); text-align: left;}
+        
+        @media (max-width:800px){.main-wrapper{padding:10px;} .dash-cols{grid-template-columns:1fr;gap:15px;} .auction-layout{grid-template-columns:1fr;gap:15px;} .player-img{width:160px;height:160px;} .bid-val,.timer{font-size:2.5rem;} .stat-val{font-size:1rem;} .feel-logo{font-size:1.5rem!important;}}
+    </style>
+</head>
+<body>
+
+    <audio id="theme-music" loop><source src="https://assets.mixkit.co/music/preview/mixkit-tech-house-vibes-130.mp3" type="audio/mpeg"></audio>
+    <audio id="bid-sound"><source src="https://www.soundjay.com/buttons/sounds/button-3.mp3" type="audio/mpeg"></audio>
+    <audio id="sold-sound"><source src="https://www.soundjay.com/misc/sounds/wood-knock-1.mp3" type="audio/mpeg"></audio>
+    <audio id="tick-sound"><source src="https://www.soundjay.com/button/sounds/button-50.mp3" type="audio/mpeg"></audio>
+    <audio id="hit-sound"><source src="https://www.soundjay.com/misc/sounds/wood-knock-1.mp3" type="audio/mpeg"></audio>
+
+    <div class="main-wrapper">
+        <div id="bat-anim-container">
+            <div style="position:relative;display:flex;align-items:center;justify-content:center;width:200px;">
+                <div class="bat" id="anim-bat">🏏</div>
+                <div class="ball" id="anim-ball">⚾</div>
+            </div>
+            <h2 class="gold-text feel-logo" style="margin-top:30px;font-size:2rem;">ENTERING ARENA...</h2>
+        </div>
+
+        <div id="login-screen" class="screen active">
+            <div style="text-align:center;margin-bottom:20px;">
+                <h1 class="feel-logo" style="font-size:3.5rem;">FEEL AUCTION</h1>
+                <p class="slogan" style="margin-bottom:0;color:#aaa;">ab auction phone se 🏏</p>
+            </div>
+            <div class="auth-box">
+                <div style="margin:10px 0 20px 0;border-bottom:1px solid #333;position:relative;">
+                    <span style="position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:#0a0a0a;padding:0 10px;font-size:0.8rem;color:#666;">Sign in securely to play</span>
+                </div>
+                <button class="btn-google" onclick="triggerLoginAnim()">
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg" width="20" alt="G"> Continue with Google
+                </button>
+                <button class="btn-apple" onclick="triggerLoginAnim()">
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/f/fa/Apple_logo_black.svg" width="18" alt="A"> Continue with Apple
+                </button>
+                <button class="btn-facebook" onclick="triggerLoginAnim()">
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/5/51/Facebook_f_logo_%282019%29.svg" width="20" alt="F"> Continue with Facebook
+                </button>
+            </div>
+            <div class="rules-details">
+                <div style="margin-bottom:10px;"><span style="color:#aaa;">Owned by Arnav | Insta: </span><a href="https://instagram.com/arnavvv._04" target="_blank" class="insta-link">@arnavvv._04</a></div>
+                <div style="text-align:left;line-height:1.6;max-width:500px;margin:0 auto;"><strong class="gold-text">RULES:</strong><br>1. Min 2 players for Public Room.<br>2. Live Voice & Text Chat Available.<br>3. 100% Real Players (No Fake Domestic Names).</div>
+            </div>
+        </div>
+
+        <div id="dashboard-screen" class="screen">
+            <div style="width:100%;display:flex;justify-content:space-between;align-items:center;padding-bottom:15px;border-bottom:1px solid #333; margin-bottom: 20px;">
+                <div><h2 class="feel-logo" style="font-size:1.5rem;margin:0;">FEEL AUCTION</h2><div style="font-size:0.7rem;color:#888;font-style:italic;">ab auction phone se 🏏</div></div>
+                <span style="font-size:0.8rem;color:#888;">Owned by Arnav</span>
+            </div>
+            
+            <div style="width: 100%; max-width: 500px; background: #0a0a0a; padding: 20px; border-radius: 8px; border: 1px solid var(--gold); text-align: center; margin-bottom: 10px;">
+                <label style="color: var(--gold); font-size: 0.9rem; font-weight: bold; display: block; margin-bottom: 10px;">REGISTER YOUR FRANCHISE</label>
+                <input type="text" id="username" placeholder="e.g. Chennai Super Kings" style="margin: 0; font-size: 1.1rem; font-weight: bold; letter-spacing: 1px;">
+            </div>
+
+            <div class="dash-cols">
+                <div class="col-box">
+                    <h3 class="gold-text" style="margin:0 0 10px 0;font-size:1.2rem;color:var(--success);">🌐 PUBLIC ROOMS</h3>
+                    <button class="btn-outline" style="border-color:var(--success);color:var(--success);" onclick="createRoom(true)">+ CREATE PUBLIC</button>
+                    <hr style="border-color:#222;margin:15px 0;width:100%;">
+                    <h4 style="margin:0 0 10px 0;color:#888;font-size:0.9rem;text-align:left;">Live Public Arenas:</h4>
+                    <div id="live-public-list" style="font-size:0.85rem;height:150px;overflow-y:auto;background:#050505;border:1px solid #222;padding:10px;border-radius:6px;text-align:left;width:100%;box-sizing:border-box;"></div>
+                </div>
+                <div class="col-box">
+                    <h3 class="gold-text" style="margin:0 0 10px 0;font-size:1.2rem;color:#aaa;">🔒 PRIVATE ROOMS</h3>
+                    <button class="btn-outline" onclick="createRoom(false)">+ CREATE PRIVATE</button>
+                    <hr style="border-color:#222;margin:15px 0;width:100%;">
+                    <h4 style="margin:0 0 10px 0;color:#888;font-size:0.9rem;text-align:left;">Join via Code:</h4>
+                    <input type="text" id="join-code" placeholder="ENTER 4-LETTER CODE" style="font-size:1rem;padding:12px;letter-spacing:2px;font-weight:bold;">
+                    <button class="btn-gold" onclick="joinPrivate()">JOIN PRIVATE</button>
+                </div>
+            </div>
+            
+            <div class="rules-details" style="margin-top:20px;">
+                <div style="text-align:left;line-height:1.5;max-width:600px;margin:0 auto;"><strong class="gold-text">RULES:</strong> Host edits players/timer in Lobby before starting. Trade requests allow squad building mid-auction. 100% Real Players.</div>
+            </div>
+        </div>
+
+        <div id="lobby-screen" class="screen">
+            <h1 class="feel-logo" style="font-size:3rem;margin-bottom:5px;">LOBBY</h1>
+            <h2 class="gold-text" style="margin:0;font-size:1.5rem;">CODE: <span id="lobby-code" style="color:#fff;letter-spacing:5px;">----</span></h2>
+            <div id="players-list" style="background:#0a0a0a;padding:20px;border-radius:8px;border:1px solid #222;width:100%;max-width:800px;margin:20px 0;text-align:center;font-size:1.1rem;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;"></div>
+            <div id="host-settings" class="settings-panel" style="display:none;">
+                <h3 class="gold-text" style="margin-top:0;font-size:1.2rem;text-align:center;">⚙️ GAME SETTINGS</h3>
+                <div style="display:flex;gap:15px;margin-bottom:15px;">
+                    <div style="flex:1;"><label style="font-size:0.85rem;">Timer (Sec)</label><input type="number" id="config-timer" value="15" min="10" max="60"></div>
+                    <div style="flex:1;"><label style="font-size:0.85rem;">Max Squad</label><input type="number" id="config-squad" value="25" min="15" max="30"></div>
+                </div>
+                <label style="font-size:0.85rem;">Real Player Database (<span id="config-player-count">0</span> left)</label>
+                <div class="player-config-list" id="config-player-list"></div>
+            </div>
+            <button id="start-btn" class="btn-gold" style="display:none;max-width:800px;margin-top:20px;font-size:1.2rem;padding:15px;" onclick="triggerStart()">🚀 START AUCTION NOW</button>
+            <p id="wait-msg" style="color:#888;font-size:0.9rem;text-align:center;margin-top:15px;">Waiting for Host to start...</p>
+        </div>
+
+        <div id="auction-screen" class="screen">
+            <header style="width:100%;display:flex;justify-content:space-between;align-items:center;padding-bottom:15px;border-bottom:1px solid #333;margin-bottom:10px;">
+                <div style="font-size:1.1rem;color:#888;font-weight:bold;" id="ui-room-code-display">CODE</div>
+                <div style="text-align:right;"><h2 class="feel-logo" style="font-size:1.5rem;margin:0;">FEEL AUCTION</h2><div class="slogan" style="font-size:0.7rem;margin:0;">ab auction phone se 🏏</div></div>
+            </header>
+            <div class="auction-layout">
+                <div class="player-panel">
+                    <div id="ui-cat" style="color:var(--gold);font-size:0.9rem;font-weight:bold;margin-bottom:5px;">CATEGORY</div>
+                    <img id="ui-photo" src="" class="player-img" alt="Player">
+                    <h2 id="ui-name" style="margin:10px 0;font-size:2.2rem;">PLAYER NAME</h2>
+                    <div class="team-tags" id="ui-teams">IPL TEAM | NAT</div>
+                    <div class="stats-grid">
+                        <div class="stat-box"><div class="stat-label">Matches</div><div id="stat-m" class="stat-val">0</div></div>
+                        <div class="stat-box"><div class="stat-label">Runs/Wkt</div><div id="stat-r" class="stat-val">0</div></div>
+                        <div class="stat-box"><div class="stat-label">Points</div><div id="stat-s" class="stat-val">0</div></div>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;width:100%;margin:15px 0;">
+                        <div style="text-align:left;"><div class="bid-val" id="ui-bid">₹ 0.00 Cr</div><div id="ui-bidder" style="color:#888;font-size:0.9rem;">Highest: None</div></div>
+                        <div class="timer" id="ui-timer">15</div>
+                    </div>
+                    <button id="bid-btn" class="btn-gold" onclick="placeBid()" style="height:60px;font-size:1.3rem;">🔨 PLACE BID (+50L)</button>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:15px;width:100%;margin-top:10px;">
+                        <button class="btn-outline" style="font-size:0.9rem;" onclick="skipPlayer()">⏭️ SKIP</button>
+                        <button class="btn-danger" style="font-size:0.9rem;" onclick="openTradeHub()">🔄 TRADE / UNDO</button>
+                    </div>
+                </div>
+                
+                <div class="sidebar">
+                    <div class="finance-card">
+                        <small id="display-my-name" style="color:var(--gold);font-weight:bold;font-size:1.1rem;text-transform:uppercase;"></small>
+                        <h4 style="margin:5px 0;color:#888;">YOUR PURSE</h4>
+                        <div class="gold-text" id="ui-purse" style="font-size:2.5rem;margin:10px 0;">₹ 120.00 Cr</div>
+                    </div>
+                    <div class="scout-list">
+                        <div class="scout-tabs" id="scout-tabs-headers">
+                            <div class="scout-tab active" onclick="switchScoutTab('local')">SQUAD</div>
+                            <div class="scout-tab" onclick="switchScoutTab('opponents')">SCOUT</div>
+                            <div class="scout-tab" onclick="switchScoutTab('chat')" style="color:var(--success);">CHAT 🎙️</div>
+                        </div>
+                        <div class="scout-content" id="local-roster-content"></div>
+                        <div class="scout-content" id="opponent-scout-content" style="display:none;"></div>
+                        
+                        <div class="scout-content" id="chat-content" style="display:none; padding:10px;">
+                            <div id="chat-box">
+                                <div style="background:#111; padding:10px; border-radius:8px; border:1px solid #333; margin-bottom:10px; text-align:center;">
+                                    <strong style="color:var(--gold); display:block; margin-bottom:5px; font-size:0.8rem;">LIVE VOICE CALL</strong>
+                                    <button id="voice-call-btn" style="background:var(--success); color:black; font-size:0.85rem; padding:8px; margin:0;" onclick="toggleVoiceCall()">📞 JOIN CALL</button>
+                                    <div id="audio-container" style="display:none;"></div>
+                                </div>
+                                <div id="chat-messages"></div>
+                                <div style="display:flex; gap:5px; margin-top:auto;">
+                                    <input type="text" id="chat-input" placeholder="Type message..." style="margin:0; padding:8px; font-size:0.8rem; text-align:left;">
+                                    <button class="btn-gold" style="width:50px; margin:0; padding:8px;" onclick="sendTextMsg()">➤</button>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                    <button class="btn-outline" style="border-color:var(--gold);color:var(--gold);margin-top:10px;" id="end-btn" onclick="endAuction()">🏆 VIEW LEADERBOARD</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="trade-modal" class="modal-overlay">
+            <div class="modal-box">
+                <h2 class="gold-text" style="margin-top:0;">TRADE & RELEASE</h2>
+                <div style="display:flex;gap:10px;margin-bottom:20px;">
+                    <button class="btn-outline" style="flex:1;border-color:var(--danger);color:var(--danger);" onclick="document.getElementById('trade-div').style.display='none';document.getElementById('release-div').style.display='block';">RELEASE</button>
+                    <button class="btn-outline" style="flex:1;border-color:var(--success);color:var(--success);" onclick="document.getElementById('release-div').style.display='none';document.getElementById('trade-div').style.display='block';populateTradeDropdowns();">TRADE</button>
+                </div>
+                <div id="release-div">
+                    <p style="font-size:0.85rem;color:#888;">Select a player to release and refund purse.</p>
+                    <select id="release-select"></select>
+                    <button class="btn-danger" style="margin-top:15px;" onclick="executeRelease()">RELEASE PLAYER</button>
+                </div>
+                <div id="trade-div" style="display:none;">
+                    <p style="font-size:0.85rem;color:#888;">Send trade offer to opponent.</p>
+                    <select id="trade-team-select" onchange="populateTradePlayerDropdown()"><option value="">Select Team...</option></select>
+                    <select id="trade-player-select"><option value="">Select Their Player...</option></select>
+                    <input type="number" id="trade-offer" placeholder="Offer (₹ Cr)" step="0.5">
+                    <button class="btn-gold" style="margin-top:15px;" onclick="sendTrade()">SEND REQUEST</button>
+                </div>
+                <button class="btn-outline" style="margin-top:20px;" onclick="document.getElementById('trade-modal').style.display='none'">CANCEL</button>
+            </div>
+        </div>
+
+        <div id="incoming-trade-modal" class="modal-overlay">
+            <div class="modal-box">
+                <h2 style="color:var(--success);margin-top:0;">TRADE OFFER!</h2>
+                <p id="trade-msg" style="font-size:1.1rem;margin:20px 0;line-height:1.5;"></p>
+                <div style="display:flex;gap:15px;">
+                    <button class="btn-gold" style="background:var(--success);color:#000;flex:1;" onclick="acceptTrade()">ACCEPT</button>
+                    <button class="btn-danger" style="flex:1;" onclick="document.getElementById('incoming-trade-modal').style.display='none'">REJECT</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="leaderboard-screen" class="screen">
+            <div style="width:100%;max-width:800px;text-align:center;">
+                <h1 class="feel-logo" style="font-size:3rem;">LEADERBOARD</h1>
+                <table style="width:100%;border-collapse:collapse;margin-top:30px;font-size:1.1rem;background:#0a0a0a;border-radius:12px;overflow:hidden;border:1px solid #222;">
+                    <thead><tr style="background:#111;"><th style="padding:15px;color:var(--gold);border-bottom:1px solid #333;text-align:left;">Rank</th><th style="padding:15px;color:var(--gold);border-bottom:1px solid #333;text-align:left;">Franchise</th><th style="padding:15px;color:var(--gold);border-bottom:1px solid #333;text-align:left;">Total Score</th></tr></thead>
+                    <tbody id="lb-body"></tbody>
+                </table>
+                <button class="btn-outline" onclick="location.reload()" style="margin-top:40px;">PLAY AGAIN</button>
+            </div>
+        </div>
+    </div> 
+
+    <script>
+        const socket = io();
+        let myTeam = "", myRoom = "", isHost = false, myPurse = 120.00, roomSettings = {};
+        let globalState = null, hostInterval = null, myPlayers = [];
+        let allTeamPurses = {}, allTeamRosters = {}; 
+        let pendingTrade = null;
+
+        const sounds = { theme: document.getElementById('theme-music'), bid: document.getElementById('bid-sound'), sold: document.getElementById('sold-sound'), tick: document.getElementById('tick-sound'), hit: document.getElementById('hit-sound') };
+
+        // 100% REAL PLAYERS ONLY (NO FAKES) - Extracted as String to save space
+        const rawData = "Virat Kohli|Marquee Batter|2.0|RCB|IND|99,MS Dhoni|Capped WK|2.0|CSK|IND|98,Rohit Sharma|Marquee Batter|2.0|MI|IND|99,Jasprit Bumrah|Marquee Bowler|2.0|MI|IND|99,Rishabh Pant|Marquee WK|2.0|DC|IND|96,Suryakumar Yadav|Marquee Batter|2.0|MI|IND|98,Hardik Pandya|Marquee All-Rounder|2.0|MI|IND|97,Ravindra Jadeja|Capped All-Rounder|2.0|CSK|IND|95,KL Rahul|Marquee WK|2.0|LSG|IND|94,Shubman Gill|Marquee Batter|2.0|GT|IND|95,Shreyas Iyer|Capped Batter|2.0|KKR|IND|92,Sanju Samson|Marquee WK|2.0|RR|IND|94,Ruturaj Gaikwad|Capped Batter|2.0|CSK|IND|96,Yashasvi Jaiswal|Marquee Batter|2.0|RR|IND|95,Rinku Singh|Capped Batter|1.5|KKR|IND|93,Tilak Varma|Capped Batter|1.5|MI|IND|90,Ishan Kishan|Capped WK|2.0|MI|IND|92,Mohammed Siraj|Capped Bowler|2.0|RCB|IND|91,Mohammed Shami|Capped Bowler|2.0|GT|IND|93,Arshdeep Singh|Capped Bowler|2.0|PBKS|IND|91,Kuldeep Yadav|Capped Bowler|2.0|DC|IND|91,Yuzvendra Chahal|Capped Bowler|2.0|RR|IND|92,Axar Patel|Capped All-Rounder|2.0|DC|IND|92,Washington Sundar|Capped All-Rounder|1.5|SRH|IND|84,Shivam Dube|Capped All-Rounder|1.5|CSK|IND|90,Ravi Bishnoi|Capped Bowler|1.5|LSG|IND|88,Mukesh Kumar|Capped Bowler|1.5|DC|IND|84,Avesh Khan|Capped Bowler|1.5|RR|IND|85,Khaleel Ahmed|Capped Bowler|1.5|DC|IND|85,Deepak Chahar|Capped Bowler|2.0|CSK|IND|89,Shardul Thakur|Capped All-Rounder|1.5|CSK|IND|85,Trent Boult|Marquee Bowler|2.0|RR|NZ|95,Kagiso Rabada|Marquee Bowler|2.0|PBKS|SA|94,Rashid Khan|Marquee Bowler|2.0|GT|AFG|98,Sunil Narine|Marquee All-Rounder|2.0|KKR|WI|95,Andre Russell|Marquee All-Rounder|2.0|KKR|WI|94,Glenn Maxwell|Marquee All-Rounder|2.0|RCB|AUS|93,Faf du Plessis|Capped Batter|2.0|RCB|SA|94,Jos Buttler|Marquee WK|2.0|RR|ENG|96,Quinton de Kock|Capped WK|2.0|LSG|SA|92,Heinrich Klaasen|Capped WK|2.0|SRH|SA|95,Nicholas Pooran|Capped WK|2.0|LSG|WI|93,David Warner|Capped Batter|2.0|DC|AUS|93,Mitchell Starc|Marquee Bowler|2.0|KKR|AUS|96,Pat Cummins|Marquee All-Rounder|2.0|SRH|AUS|97,Sam Curran|Capped All-Rounder|2.0|PBKS|ENG|90,Liam Livingstone|Capped All-Rounder|2.0|PBKS|ENG|89,Jonny Bairstow|Capped WK|2.0|PBKS|ENG|88,Phil Salt|Capped WK|1.5|KKR|ENG|88,Cameron Green|Capped All-Rounder|2.0|RCB|AUS|92,Travis Head|Capped Batter|2.0|SRH|AUS|96,Rachin Ravindra|Capped All-Rounder|2.0|CSK|NZ|91,Matheesha Pathirana|Capped Bowler|2.0|CSK|SL|94,Maheesh Theekshana|Capped Bowler|1.5|CSK|SL|87,Mustafizur Rahman|Capped Bowler|1.5|CSK|BAN|86,Devon Conway|Capped Batter|2.0|CSK|NZ|92,Kane Williamson|Capped Batter|2.0|GT|NZ|88,Marcus Stoinis|Capped All-Rounder|2.0|LSG|AUS|91,Kyle Mayers|Capped All-Rounder|1.5|LSG|WI|85,Aiden Markram|Capped Batter|2.0|SRH|SA|90,David Miller|Capped Batter|2.0|GT|SA|91,Mitchell Marsh|Capped All-Rounder|2.0|DC|AUS|88,Marco Jansen|Capped All-Rounder|1.5|SRH|SA|86,Lockie Ferguson|Capped Bowler|2.0|RCB|NZ|87,Noor Ahmad|Capped Bowler|1.0|GT|AFG|86,Fazalhaq Farooqi|Capped Bowler|1.0|SRH|AFG|84,Rahmanullah Gurbaz|Capped WK|1.0|KKR|AFG|84,Naveen-ul-Haq|Capped Bowler|1.5|LSG|AFG|87,Sikandar Raza|Capped All-Rounder|1.0|PBKS|ZIM|84,Rovman Powell|Capped Batter|1.5|RR|WI|84,Romario Shepherd|Capped All-Rounder|1.0|MI|WI|84,Alzarri Joseph|Capped Bowler|1.5|RCB|WI|86,Gerald Coetzee|Capped Bowler|1.5|MI|SA|88,Nandre Burger|Capped Bowler|1.0|RR|SA|83,Spencer Johnson|Capped Bowler|1.5|GT|AUS|84,Tymal Mills|Capped Bowler|1.0|MI|ENG|80,Reece Topley|Capped Bowler|1.5|RCB|ENG|86,Will Jacks|Capped All-Rounder|1.5|RCB|ENG|89,Tim David|Capped Batter|2.0|MI|AUS|89,Jason Behrendorff|Capped Bowler|1.5|MI|AUS|86,Riley Meredith|Capped Bowler|1.0|MI|AUS|80,Yash Dayal|Uncapped Bowler|0.5|RCB|IND|82,Mohit Sharma|Capped Bowler|1.5|GT|IND|87,Sandeep Sharma|Capped Bowler|1.5|RR|IND|86,T Natarajan|Capped Bowler|1.5|SRH|IND|87,Bhuvneshwar Kumar|Capped Bowler|2.0|SRH|IND|89,Umran Malik|Capped Bowler|1.5|SRH|IND|80,Mayank Yadav|Uncapped Bowler|0.5|LSG|IND|90,Vidwath Kaverappa|Uncapped Bowler|0.5|PBKS|IND|80,Vijaykumar Vyshak|Uncapped Bowler|0.5|RCB|IND|81,Akash Deep|Capped Bowler|1.0|RCB|IND|83,Harshal Patel|Capped Bowler|2.0|PBKS|IND|88,Harpreet Brar|Uncapped All-Rounder|0.5|PBKS|IND|82,Rahul Chahar|Capped Bowler|1.5|PBKS|IND|84,Sai Kishore|Capped Bowler|1.0|GT|IND|84,Shahbaz Ahmed|Capped All-Rounder|1.0|SRH|IND|83,Mayank Markande|Capped Bowler|1.0|SRH|IND|82,Krunal Pandya|Capped All-Rounder|1.5|LSG|IND|86,Deepak Hooda|Capped All-Rounder|1.0|LSG|IND|81,Rahul Tewatia|Uncapped All-Rounder|0.5|GT|IND|85,Vijay Shankar|Capped All-Rounder|1.0|GT|IND|80,Abdul Samad|Uncapped Batter|0.5|SRH|IND|80,Riyan Parag|Uncapped All-Rounder|0.5|RR|IND|88,Nehal Wadhera|Uncapped Batter|0.5|MI|IND|82,Naman Dhir|Uncapped All-Rounder|0.5|MI|IND|80,Shashank Singh|Uncapped Batter|0.5|PBKS|IND|87,Ashutosh Sharma|Uncapped Batter|0.5|PBKS|IND|85,Abhinav Manohar|Uncapped Batter|0.5|GT|IND|78,Jitesh Sharma|Capped WK|1.0|PBKS|IND|83,Dhruv Jurel|Capped WK|1.0|RR|IND|87,Prabhsimran Singh|Uncapped WK|0.5|PBKS|IND|81,Anuj Rawat|Uncapped WK|0.5|RCB|IND|76,Rajat Patidar|Capped Batter|1.5|RCB|IND|88,Narayan Jagadeesan|Uncapped WK|0.5|KKR|IND|75,KS Bharat|Capped WK|0.5|KKR|IND|77,Abhishek Sharma|Uncapped Batter|0.5|SRH|IND|91,B Sai Sudharsan|Capped Batter|1.5|GT|IND|89,Devdutt Padikkal|Capped Batter|1.5|LSG|IND|84,Manish Pandey|Capped Batter|1.0|KKR|IND|81,Mayank Agarwal|Capped Batter|1.0|SRH|IND|84,Prithvi Shaw|Capped Batter|1.5|DC|IND|86,Josh Hazlewood|Marquee Bowler|2.0|RCB|AUS|93,Harry Brook|Capped Batter|2.0|SRH|ENG|90,Steve Smith|Marquee Batter|2.0|DC|AUS|89,Shakib Al Hasan|Capped All-Rounder|1.5|KKR|BAN|88,Jason Holder|Capped All-Rounder|1.5|RR|WI|87,Tim Southee|Capped Bowler|1.5|KKR|NZ|86,Adam Zampa|Capped Bowler|1.5|RR|AUS|87,Moeen Ali|Capped All-Rounder|2.0|CSK|ENG|89,Tushar Deshpande|Capped Bowler|1.0|CSK|IND|82,Mitchell Santner|Capped All-Rounder|1.5|CSK|NZ|86,Ajinkya Rahane|Capped Batter|1.5|CSK|IND|84,Simarjeet Singh|Uncapped Bowler|0.5|CSK|IND|80,Mukesh Choudhary|Uncapped Bowler|0.5|CSK|IND|79,Prashant Solanki|Uncapped Bowler|0.5|CSK|IND|78,Akash Madhwal|Uncapped Bowler|0.5|MI|IND|83,Piyush Chawla|Capped Bowler|1.0|MI|IND|85,Dilshan Madushanka|Capped Bowler|1.0|MI|SL|83,Shreyas Gopal|Capped Bowler|0.5|MI|IND|81,Nuwan Thushara|Capped Bowler|1.0|MI|SL|82,Mahipal Lomror|Uncapped All-Rounder|0.5|RCB|IND|80,Dinesh Karthik|Capped WK|1.5|RCB|IND|85,Karn Sharma|Capped Bowler|0.5|RCB|IND|79,Suyash Prabhudessai|Uncapped Batter|0.5|RCB|IND|78,Tom Curran|Capped All-Rounder|1.5|RCB|ENG|84,Varun Chakravarthy|Capped Bowler|1.5|KKR|IND|89,Venkatesh Iyer|Capped All-Rounder|1.5|KKR|IND|87,Harshit Rana|Uncapped Bowler|0.5|KKR|IND|85,Nitish Rana|Capped Batter|1.5|KKR|IND|86,Suyash Sharma|Uncapped Bowler|0.5|KKR|IND|81,Vaibhav Arora|Uncapped Bowler|0.5|KKR|IND|80,Ramandeep Singh|Uncapped All-Rounder|0.5|KKR|IND|82,Chetan Sakariya|Capped Bowler|0.5|KKR|IND|83,Mujeeb Ur Rahman|Capped Bowler|1.5|KKR|AFG|85,Ravichandran Ashwin|Capped All-Rounder|2.0|RR|IND|91,Navdeep Saini|Capped Bowler|1.0|RR|IND|81,Kuldeep Sen|Uncapped Bowler|0.5|RR|IND|80,Donovan Ferreira|Capped WK|1.0|RR|SA|82,Tom Kohler-Cadmore|Capped Batter|1.0|RR|ENG|83,Shimron Hetmyer|Capped Batter|2.0|RR|WI|88,Nitish Kumar Reddy|Uncapped All-Rounder|0.5|SRH|IND|85,Rahul Tripathi|Capped Batter|1.0|SRH|IND|85,Glenn Phillips|Capped WK|1.5|SRH|NZ|87,Jaydev Unadkat|Capped Bowler|1.0|SRH|IND|81,Jake Fraser-McGurk|Capped Batter|1.5|DC|AUS|94,Tristan Stubbs|Capped WK|1.0|DC|SA|89,Ishant Sharma|Capped Bowler|1.0|DC|IND|82,Anrich Nortje|Capped Bowler|2.0|DC|SA|90,Yash Dhull|Uncapped Batter|0.5|DC|IND|79,Abishek Porel|Uncapped WK|0.5|DC|IND|82,Jhye Richardson|Capped Bowler|1.5|DC|AUS|84,Shai Hope|Capped Batter|1.5|DC|WI|83,Ricky Bhui|Uncapped Batter|0.5|DC|IND|78,Mohsin Khan|Capped Bowler|1.0|LSG|IND|85,Ayush Badoni|Uncapped Batter|0.5|LSG|IND|83,Amit Mishra|Capped Bowler|0.5|LSG|IND|80,Yash Thakur|Uncapped Bowler|0.5|LSG|IND|83,Shamar Joseph|Capped Bowler|1.0|LSG|WI|85,Ashton Turner|Capped Batter|1.0|LSG|AUS|82,Prerak Mankad|Uncapped All-Rounder|0.5|LSG|IND|79,Wriddhiman Saha|Capped WK|1.5|GT|IND|82,Azmatullah Omarzai|Capped All-Rounder|1.0|GT|AFG|83,Umesh Yadav|Capped Bowler|1.0|GT|IND|82,Shahrukh Khan|Uncapped Batter|0.5|GT|IND|83,Matthew Wade|Capped WK|1.0|GT|AUS|83,Shikhar Dhawan|Capped Batter|2.0|PBKS|IND|86,Chris Woakes|Capped All-Rounder|1.5|PBKS|ENG|85,Rilee Rossouw|Capped Batter|1.5|PBKS|SA|86,Nathan Ellis|Capped Bowler|1.0|PBKS|AUS|84,Rajvardhan Hangargekar|Uncapped All-Rounder|0.5|CSK|IND|80,Kumar Kushagra|Uncapped WK|0.5|DC|IND|78,Pravin Dubey|Uncapped Bowler|0.5|DC|IND|76,Vicky Ostwal|Uncapped Bowler|0.5|DC|IND|77,Swastik Chikara|Uncapped Batter|0.5|DC|IND|75,Krishnappa Gowtham|Capped All-Rounder|0.5|LSG|IND|79,M Siddharth|Uncapped Bowler|0.5|LSG|IND|78,Yudhvir Singh|Uncapped Bowler|0.5|LSG|IND|79,Arshad Khan|Uncapped Bowler|0.5|LSG|IND|80,Arshin Kulkarni|Uncapped All-Rounder|0.5|LSG|IND|77,Kartik Tyagi|Uncapped Bowler|0.5|GT|IND|82,Sushant Mishra|Uncapped Bowler|0.5|GT|IND|78,Darshan Nalkande|Uncapped Bowler|0.5|GT|IND|79,Jayant Yadav|Capped All-Rounder|0.5|GT|IND|80,Sandeep Warrier|Uncapped Bowler|0.5|GT|IND|78,Rishi Dhawan|Capped All-Rounder|0.5|PBKS|IND|79,Shivam Singh|Uncapped Batter|0.5|PBKS|IND|77,Atharva Taide|Uncapped Batter|0.5|PBKS|IND|80,Tanay Thyagarajan|Uncapped Bowler|0.5|PBKS|IND|76,Prince Choudhary|Uncapped Batter|0.5|PBKS|IND|75,Vishwanath Singh|Uncapped All-Rounder|0.5|PBKS|IND|74,Kusal Mendis|Capped WK|1.5|TBA|SL|82,Angelo Mathews|Capped All-Rounder|1.5|TBA|SL|81,Dasun Shanaka|Capped All-Rounder|1.0|TBA|SL|83,Charith Asalanka|Capped Batter|1.0|TBA|SL|80,Aaron Finch|Capped Batter|1.5|TBA|AUS|85,Marnus Labuschagne|Capped Batter|1.5|TBA|AUS|82,Matthew Short|Capped Batter|1.0|TBA|AUS|83,Jason Roy|Capped Batter|1.5|TBA|ENG|86,Dawid Malan|Capped Batter|1.5|TBA|ENG|84,Ben Stokes|Marquee All-Rounder|2.0|TBA|ENG|94,Chris Jordan|Capped Bowler|1.5|TBA|ENG|82,Adil Rashid|Capped Bowler|1.5|TBA|ENG|86,Jofra Archer|Marquee Bowler|2.0|TBA|ENG|92,Brandon King|Capped Batter|1.0|TBA|WI|81,Odean Smith|Capped All-Rounder|1.0|TBA|WI|79,Akeal Hosein|Capped Bowler|1.0|TBA|WI|83,Evin Lewis|Capped Batter|1.5|TBA|WI|84,Rassie van der Dussen|Capped Batter|1.5|TBA|SA|85,Keshav Maharaj|Capped Bowler|1.0|TBA|SA|84,Tabraiz Shamsi|Capped Bowler|1.5|TBA|SA|86,Lungi Ngidi|Capped Bowler|1.5|TBA|SA|87,Finn Allen|Capped Batter|1.5|TBA|NZ|85,Daryl Mitchell|Capped All-Rounder|2.0|TBA|NZ|88,James Neesham|Capped All-Rounder|1.5|TBA|NZ|83,Ish Sodhi|Capped Bowler|1.0|TBA|NZ|81,Adam Milne|Capped Bowler|1.5|TBA|NZ|83,Mohammad Nabi|Capped All-Rounder|1.0|TBA|AFG|82,Litton Das|Capped WK|1.0|TBA|BAN|81,Najmul Hossain Shanto|Capped Batter|1.0|TBA|BAN|80,Taskin Ahmed|Capped Bowler|1.0|TBA|BAN|83,Babar Azam|Marquee Batter|2.0|TBA|PAK|95,Shaheen Afridi|Marquee Bowler|2.0|TBA|PAK|96,Mohammad Rizwan|Capped WK|2.0|TBA|PAK|92,Fakhar Zaman|Capped Batter|1.5|TBA|PAK|87,Haris Rauf|Capped Bowler|2.0|TBA|PAK|93,Naseem Shah|Capped Bowler|1.5|TBA|PAK|90,Shadab Khan|Capped All-Rounder|1.5|TBA|PAK|89,Saurabh Netravalkar|Capped Bowler|0.5|TBA|USA|78,Ali Khan|Capped Bowler|0.5|TBA|USA|76,Reza Hendricks|Capped Batter|1.0|TBA|SA|82,Kusal Perera|Capped WK|1.0|TBA|SL|81".split(',');
+
+        let playerDatabase = [];
+        let seenNames = new Set();
+        rawData.forEach(str => {
+            let d = str.split('|');
+            if(!seenNames.has(d[0])) {
+                seenNames.add(d[0]);
+                playerDatabase.push({ id: playerDatabase.length + 1, name: d[0], cat: d[1], base: parseFloat(d[2]), ipl: d[3], nat: d[4], pts: parseInt(d[5]), m: Math.floor(Math.random()*150+20), r: Math.floor(Math.random()*3000+100) });
+            }
+        });
+
+        // WebRTC Voice Call Variables
+        let localStream;
+        let peers = {};
+        const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+
+        async function toggleVoiceCall() {
+            const btn = document.getElementById('voice-call-btn');
+            if(localStream) {
+                localStream.getTracks().forEach(t => t.stop());
+                localStream = null;
+                socket.emit('leave-voice', myRoom);
+                for(let id in peers) { peers[id].close(); delete peers[id]; }
+                document.getElementById('audio-container').innerHTML = '';
+                btn.innerText = '📞 JOIN CALL';
+                btn.style.background = 'var(--success)';
+                announce("Left Voice Call");
+                return;
+            }
+            try {
+                localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                btn.innerText = '📴 LEAVE CALL';
+                btn.style.background = 'var(--danger)';
+                socket.emit('join-voice', myRoom);
+                announce("Joined Voice Call");
+            } catch(e) { alert("Mic permission denied! Use HTTPS or Localhost."); }
+        }
+
+        socket.on('user-joined-voice', (peerId) => {
+            const pc = new RTCPeerConnection(rtcConfig);
+            peers[peerId] = pc;
+            localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
+            pc.onicecandidate = (e) => { if(e.candidate) socket.emit('voice-signal', { target: peerId, signal: { type: 'candidate', candidate: e.candidate } }); };
+            pc.ontrack = (e) => { addAudioElement(peerId, e.streams[0]); };
+            pc.createOffer().then(offer => { pc.setLocalDescription(offer); socket.emit('voice-signal', { target: peerId, signal: offer }); });
+        });
+
+        socket.on('voice-signal', async (data) => {
+            const peerId = data.sender;
+            let pc = peers[peerId];
+            if(!pc) {
+                pc = new RTCPeerConnection(rtcConfig);
+                peers[peerId] = pc;
+                localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
+                pc.onicecandidate = (e) => { if(e.candidate) socket.emit('voice-signal', { target: peerId, signal: { type: 'candidate', candidate: e.candidate } }); };
+                pc.ontrack = (e) => { addAudioElement(peerId, e.streams[0]); };
+            }
+            const signal = data.signal;
+            if(signal.type === 'offer') { await pc.setRemoteDescription(new RTCSessionDescription(signal)); const answer = await pc.createAnswer(); await pc.setLocalDescription(answer); socket.emit('voice-signal', { target: peerId, signal: answer }); }
+            else if(signal.type === 'answer') { await pc.setRemoteDescription(new RTCSessionDescription(signal)); }
+            else if(signal.type === 'candidate') { await pc.addIceCandidate(new RTCIceCandidate(signal.candidate)); }
+        });
+
+        socket.on('user-left-voice', (peerId) => {
+            if(peers[peerId]) { peers[peerId].close(); delete peers[peerId]; }
+            const audioEl = document.getElementById(`audio-${peerId}`);
+            if(audioEl) audioEl.remove();
+        });
+
+        function addAudioElement(id, stream) {
+            if(document.getElementById(`audio-${id}`)) return;
+            const audio = document.createElement('audio');
+            audio.id = `audio-${id}`;
+            audio.srcObject = stream;
+            audio.autoplay = true;
+            document.getElementById('audio-container').appendChild(audio);
+        }
+
+        // Chat Box Logic
+        function sendTextMsg() {
+            let text = document.getElementById('chat-input').value;
+            if(!text) return;
+            socket.emit('sendChatMessage', { roomCode: myRoom, teamName: myTeam, text: text });
+            document.getElementById('chat-input').value = "";
+        }
+        socket.on('receiveChatMessage', (data) => {
+            let box = document.getElementById('chat-messages');
+            box.innerHTML += `<div class="msg-bubble"><b>${data.sender}:</b> ${data.text}</div>`;
+            box.scrollTop = box.scrollHeight;
+            sounds.tick.play();
+        });
+
+        function announce(t) { window.speechSynthesis.cancel(); const m = new SpeechSynthesisUtterance(t); m.lang='en-IN'; m.rate=1.1; m.pitch=0.8; window.speechSynthesis.speak(m); }
+        function playShastri() { sounds.theme.volume = 0.2; sounds.theme.play(); announce("WELCOME TO FEEL AUCTION! THE ENERGY IS ELECTRIC!"); }
+
+        function triggerLoginAnim() {
+            document.getElementById('bat-anim-container').style.display = 'flex';
+            document.getElementById('anim-bat').classList.add('swing-bat');
+            setTimeout(() => { sounds.hit.play(); document.getElementById('anim-ball').classList.add('fly-ball'); }, 250); 
+            setTimeout(() => {
+                document.getElementById('bat-anim-container').style.display = 'none';
+                renderConfigPlayerList();
+                switchScreen('dashboard-screen');
+                playShastri();
+            }, 1000);
+        }
+
+        function checkUsername() {
+            myTeam = document.getElementById('username').value.trim();
+            if(!myTeam) { alert("Please register your Franchise Name first!"); return false; }
+            return true;
+        }
+
+        socket.on('publicRoomsList', (rooms) => {
+            const list = document.getElementById('live-public-list');
+            if(rooms.length === 0) { list.innerHTML = `<div style="color: #666; text-align:left; padding:10px;">No active public arenas.</div>`; return; }
+            list.innerHTML = rooms.map(r => `<div style="background: #111; padding: 10px; display: flex; justify-content: space-between; align-items:center; margin-bottom: 8px; border-left: 3px solid var(--success); border-radius: 4px;"><span style="font-size: 0.85rem; text-align:left;"><b>${r.host}'s Arena</b> <br><small style="color:#888">${r.count} Players</small></span><button class="btn-gold" style="width: auto; padding: 6px 12px; font-size: 0.8rem; margin:0;" onclick="joinPublicDirect('${r.code}')">JOIN</button></div>`).join('');
+        });
+
+        function renderConfigPlayerList() {
+            const list = document.getElementById('config-player-list');
+            list.innerHTML = playerDatabase.map((p, i) => `<div class="config-player-item"><span>${p.name} <span style="color:#888">(${p.ipl}|${p.nat})</span></span> <button class="btn-danger" style="width:auto; padding:2px 8px; font-size:0.7rem; margin:0;" onclick="removePlayerConfig(${p.id})">X</button></div>`).join('');
+            document.getElementById('config-player-count').innerText = playerDatabase.length;
+        }
+
+        function removePlayerConfig(id) { playerDatabase = playerDatabase.filter(p => p.id !== id); renderConfigPlayerList(); }
+
+        function createRoom(isPub) {
+            if(!checkUsername()) return;
+            isHost = true; 
+            roomSettings = { bidTimer: 15, maxSquad: 25, playerList: playerDatabase }; 
+            socket.emit('createRoom', { teamName: myTeam, isPublic: isPub, settings: roomSettings });
+        }
+
+        function joinPrivate() { 
+            if(!checkUsername()) return;
+            myRoom = document.getElementById('join-code').value.toUpperCase(); 
+            if(!myRoom) return alert("Enter code!");
+            socket.emit('joinRoom', { code: myRoom, teamName: myTeam }); 
+        }
+        function joinPublicDirect(code) { 
+            if(!checkUsername()) return;
+            myRoom = code; 
+            socket.emit('joinRoom', { code: myRoom, teamName: myTeam }); 
+        }
+
+        socket.on('roomCreated', (data) => { 
+            myRoom = data.code; roomSettings = data.settings; switchScreen('lobby-screen'); 
+            document.getElementById('lobby-code').innerText = myRoom; 
+            document.getElementById('start-btn').style.display = 'block'; 
+            document.getElementById('host-settings').style.display = 'block'; renderConfigPlayerList();
+        });
+
+        socket.on('roomJoined', (data) => { myRoom = data.code; roomSettings = data.settings; switchScreen('lobby-screen'); document.getElementById('lobby-code').innerText = data.code; document.getElementById('host-settings').style.display = 'none'; });
+
+        socket.on('updateLobby', (teams) => { document.getElementById('players-list').innerHTML = teams.map(t => `<div style="background:#111; padding:10px 15px; border-radius:6px; border:1px solid #333;">🏏 ${t}</div>`).join(''); });
+
+        function triggerStart() { 
+            roomSettings.bidTimer = parseInt(document.getElementById('config-timer').value) || 15;
+            roomSettings.maxSquad = parseInt(document.getElementById('config-squad').value) || 25;
+            roomSettings.playerList = playerDatabase; 
+            if(roomSettings.playerList.length < 5) return alert("Min 5 players required!");
+            socket.emit('startAuctionRequest', myRoom); 
+        }
+
+        socket.on('auctionStarted', () => {
+            switchScreen('auction-screen');
+            allTeamPurses[myTeam] = 120.00; allTeamRosters[myTeam] = [];
+            document.getElementById('display-my-name').innerText = myTeam; document.getElementById('ui-room-code-display').innerText = "CODE: " + myRoom;
+            if(isHost) { document.getElementById('end-btn').style.display = 'block'; startPlayer(0); }
+        });
+
+        async function startPlayer(idx) {
+            const currentList = roomSettings.playerList;
+            if(idx >= currentList.length) return announce("AUCTION FINISHED!");
+            let p = currentList[idx];
+            let imgUrl = `https://ui-avatars.com/api/?name=${p.name.replace(' ','+')}&background=random&size=200`;
+            try {
+                const res = await fetch(`https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(p.name)}&prop=pageimages&format=json&pithumbsize=300&origin=*`);
+                const data = await res.json();
+                const pageId = Object.keys(data.query.pages)[0];
+                if(data.query.pages[pageId].thumbnail) imgUrl = data.query.pages[pageId].thumbnail.source;
+            } catch(e) {}
+
+            globalState = { player: p, photo: imgUrl, currentBid: p.base, bidder: "Base Price", timer: roomSettings.bidTimer, status: 'active', idx: idx, soldTo: null };
+            broadcast(); runTimer();
+        }
+
+        function runTimer() {
+            if(hostInterval) clearInterval(hostInterval);
+            hostInterval = setInterval(() => {
+                globalState.timer--;
+                if(globalState.timer <= 0) {
+                    clearInterval(hostInterval); globalState.status = 'sold'; globalState.soldTo = globalState.bidder;
+                    broadcast(); setTimeout(() => { if(globalState.status === 'sold') startPlayer(globalState.idx + 1); }, 3500);
+                } else { broadcast(); }
+            }, 1000);
+        }
+
+        function broadcast() { socket.emit('syncState', { roomCode: myRoom, state: globalState }); }
+
+        socket.on('stateUpdated', (s) => {
+            if (globalState && s.timer < globalState.timer && s.status === 'active') { sounds.tick.currentTime=0; sounds.tick.play(); }
+            if(globalState && s.currentBid > globalState.currentBid) { sounds.bid.play(); announce(`${s.bidder} bids`); }
+            if(s.status === 'sold' && (!globalState || globalState.status !== 'sold')) { sounds.sold.play(); announce(s.bidder === "Base Price" ? "UNSOLD" : `SOLD to ${s.bidder}`); }
+            globalState = s; updateUI(s);
+        });
+
+        function updateUI(s) {
+            document.getElementById('ui-name').innerText = s.player.name; 
+            document.getElementById('ui-cat').innerText = s.player.cat; 
+            document.getElementById('ui-teams').innerText = `${s.player.ipl} | ${s.player.nat}`;
+            document.getElementById('ui-photo').src = s.photo;
+            document.getElementById('stat-m').innerText = s.player.m; document.getElementById('stat-r').innerText = s.player.r; document.getElementById('stat-s').innerText = s.player.pts;
+            document.getElementById('ui-bid').innerText = "₹ " + s.currentBid.toFixed(2) + " Cr"; document.getElementById('ui-timer').innerText = s.timer; document.getElementById('ui-bidder').innerText = "Bidder: " + s.bidder;
+            
+            const bidBtn = document.getElementById('bid-btn');
+            if(s.status === 'sold') { 
+                bidBtn.disabled = true; bidBtn.innerText = s.bidder === "Base Price" ? "UNSOLD" : "SOLD";
+                if(s.bidder === myTeam && !myPlayers.find(p => p.id === s.player.id)) processPurchase(s.player, s.currentBid);
+            } else {
+                bidBtn.disabled = (s.bidder === myTeam); bidBtn.innerText = (s.bidder === myTeam) ? "YOUR BID" : `🔨 PLACE BID (+₹0.5Cr)`;
+            }
+        }
+
+        function placeBid() { if(myPlayers.length >= roomSettings.maxSquad) return alert("SQUAD FULL!"); if(myPurse < (globalState.currentBid + 0.5)) return alert("NO FUNDS!"); socket.emit('placeBid', { roomCode: myRoom, teamName: myTeam }); }
+        socket.on('receiveBid', (b) => { if(isHost && globalState.status === 'active' && globalState.bidder !== b) { globalState.currentBid = (globalState.bidder === "Base Price") ? globalState.player.base : globalState.currentBid + 0.50; globalState.bidder = b; globalState.timer = roomSettings.bidTimer; broadcast(); } });
+
+        function processPurchase(player, price) { player.boughtFor = price; myPlayers.push(player); myPurse -= price; document.getElementById('ui-purse').innerText = `₹ ${myPurse.toFixed(2)} Cr`; updateLocalRosterUI(); syncFinancialsToServer(); }
+        function syncFinancialsToServer() { allTeamPurses[myTeam] = myPurse; allTeamRosters[myTeam] = myPlayers; socket.emit('updateServerFinancials', { roomCode: myRoom, teamPurses: allTeamPurses, teamRosters: allTeamRosters }); }
+        socket.on('syncFinancials', (data) => { allTeamPurses = data.purses; allTeamRosters = data.rosters; updateScoutUI(); });
+
+        function updateLocalRosterUI() { document.getElementById('local-roster-content').innerHTML = myPlayers.map(p => `<div class="roster-player"><span>${p.name}</span> <span class="gold-text">₹${p.boughtFor.toFixed(2)}</span></div>`).join(''); }
+
+        function updateScoutUI() {
+            let html = '';
+            for (let team in allTeamPurses) {
+                if(team === myTeam) continue;
+                html += `<div style="border: 1px solid #222; padding: 10px; margin-bottom: 8px; background: #111; border-radius:6px;"><b class="gold-text" style="font-size:1rem;">${team}</b> <br>(₹${allTeamPurses[team].toFixed(2)} Cr remaining)<br><span style="color: #888; font-size:0.8rem;">${allTeamRosters[team].map(p => p.name).join(', ') || 'No players'}</span></div>`;
+            }
+            document.getElementById('opponent-scout-content').innerHTML = html || '<div style="color:#666; text-align:center; margin-top:20px;">No opponents yet.</div>';
+        }
+
+        function switchScoutTab(tab) {
+            document.querySelectorAll('.scout-tab').forEach(t => t.classList.remove('active')); document.querySelectorAll('.scout-content').forEach(c => c.style.display = 'none');
+            if(tab === 'local') { document.getElementById('scout-tabs-headers').children[0].classList.add('active'); document.getElementById('local-roster-content').style.display = 'block'; } 
+            else if(tab === 'opponents') { document.getElementById('scout-tabs-headers').children[1].classList.add('active'); document.getElementById('opponent-scout-content').style.display = 'block'; updateScoutUI(); }
+            else { document.getElementById('scout-tabs-headers').children[2].classList.add('active'); document.getElementById('chat-content').style.display = 'block'; }
+        }
+
+        function skipPlayer() { socket.emit('skipPlayer', myRoom); }
+        socket.on('playerSkipped', () => { if(isHost) startPlayer(globalState.idx + 1); });
+
+        function openTradeHub() { document.getElementById('trade-modal').style.display = 'flex'; document.getElementById('release-select').innerHTML = myPlayers.map(p => `<option value="${p.id}">${p.name} (Refund ₹${p.boughtFor.toFixed(2)}Cr)</option>`).join('') || '<option value="">Squad Empty</option>'; }
+        function executeRelease() { const id = parseInt(document.getElementById('release-select').value); if(!id) return; const p = myPlayers.find(x => x.id === id); myPurse += p.boughtFor; myPlayers = myPlayers.filter(x => x.id !== id); updateLocalRosterUI(); document.getElementById('ui-purse').innerText = `₹ ${myPurse.toFixed(2)} Cr`; syncFinancialsToServer(); document.getElementById('trade-modal').style.display = 'none'; announce(`Released ${p.name}`); }
+        
+        function populateTradeDropdowns() { let teamHtml = '<option value="">Select Target Team...</option>'; for(let t in allTeamRosters) { if(t !== myTeam) teamHtml += `<option value="${t}">${t}</option>`; } document.getElementById('trade-team-select').innerHTML = teamHtml; }
+        function populateTradePlayerDropdown() { const target = document.getElementById('trade-team-select').value; if(!target || !allTeamRosters[target]) return; document.getElementById('trade-player-select').innerHTML = allTeamRosters[target].map(p => `<option value="${p.id}">${p.name}</option>`).join('') || '<option value="">No Players</option>'; }
+        
+        function sendTrade() { const targetTeam = document.getElementById('trade-team-select').value; const playerId = parseInt(document.getElementById('trade-player-select').value); const offer = parseFloat(document.getElementById('trade-offer').value); if(!targetTeam || !playerId || isNaN(offer)) return alert("Fill all details!"); if(offer > myPurse) return alert("Not enough budget!"); const p = allTeamRosters[targetTeam].find(x => x.id === playerId); socket.emit('sendTradeRequest', { roomCode: myRoom, sender: myTeam, target: targetTeam, player: p, offer: offer }); document.getElementById('trade-modal').style.display = 'none'; alert("Trade sent!"); }
+        socket.on('incomingTrade', (data) => { if(data.target === myTeam) { pendingTrade = data; document.getElementById('trade-msg').innerText = `${data.sender} wants ${data.player.name} for ₹${data.offer} Cr.`; document.getElementById('incoming-trade-modal').style.display = 'flex'; sounds.tick.play(); } });
+        function acceptTrade() { socket.emit('acceptTrade', pendingTrade); document.getElementById('incoming-trade-modal').style.display = 'none'; }
+        socket.on('tradeCompleted', (data) => { if(data.target === myTeam) { myPurse += data.offer; myPlayers = myPlayers.filter(x => x.id !== data.player.id); } if(data.sender === myTeam) { myPurse -= data.offer; data.player.boughtFor = data.offer; myPlayers.push(data.player); } if(data.target === myTeam || data.sender === myTeam) { updateLocalRosterUI(); document.getElementById('ui-purse').innerText = `₹ ${myPurse.toFixed(2)} Cr`; syncFinancialsToServer(); announce("Trade successful!"); } });
+
+        function endAuction() { let totalPts = myPlayers.reduce((sum, p) => sum + p.pts, 0); socket.emit('endAuction', { roomCode: myRoom, leaderboard: { team: myTeam, pts: totalPts } }); }
+        socket.on('showLeaderboard', (data) => { lbData.push(data); switchScreen('leaderboard-screen'); sounds.theme.pause(); sounds.sold.play(); lbData.sort((a,b) => b.pts - a.pts); document.getElementById('lb-body').innerHTML = lbData.map((d, i) => `<tr><td style="border-bottom:1px solid #333; padding:15px;">#${i+1}</td><td style="border-bottom:1px solid #333; padding:15px;">${d.team}</td><td style="border-bottom:1px solid #333; padding:15px;" class="gold-text">${d.pts} Pts</td></tr>`).join(''); });
+
+        function switchScreen(id) { document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); document.getElementById(id).classList.add('active'); }
+    </script>
+</body>
+</html>
